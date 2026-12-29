@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PROFILE, UI_STRINGS } from '../data/profile.js';
 import { GameAudio } from './audio.js';
+import { GameAnalytics } from './analytics.js';
 import { createOscarCharacter } from './character.js';
 import { createStudioEnvironment } from './studio.js';
 import { GameUI, STATION_IDS } from './ui.js';
@@ -65,6 +66,7 @@ oscar.group.traverse((c) => {
 // 3. Audio, Camera Flight & Game UI State
 // -----------------------------------------------------------------------------
 const audio = new GameAudio();
+const analytics = new GameAnalytics(PROFILE.gaMeasurementId);
 
 let cameraFlight = null;
 let gameStarted = false;
@@ -86,7 +88,9 @@ controls.addEventListener('start', () => {
 function handleClickOscar() {
   audio.playOscarWave();
   const emotes = ['glasses', 'wave', 'celebrate'];
-  oscar.triggerEmote(emotes[factIndex % emotes.length]);
+  const chosenEmote = emotes[factIndex % emotes.length];
+  oscar.triggerEmote(chosenEmote);
+  analytics.trackInteraction('oscar_character', chosenEmote, ui.lang);
   const facts = PROFILE.funFacts[ui.lang];
   const msg = facts[factIndex % facts.length];
   factIndex += 1;
@@ -99,6 +103,7 @@ function handleClickOscar() {
 
 const ui = new GameUI({
   audio,
+  analytics,
   onSelectStation: (stationId) => {
     const info = studio.interactables[stationId];
     if (info) {
@@ -193,6 +198,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
     audio.playRobotBeep();
     studio.triggerRobotDance();
     oscar.triggerEmote('celebrate');
+    analytics.trackInteraction('alisys_robot', 'dance', ui.lang);
     ui.say(
       ui.lang === 'es'
         ? '🤖 ¡Beep boop! Ese es mi compañero de pruebas de Alisys Robotics. En producción proceso sus eventos en tiempo real con Node.js, RabbitMQ y Kubernetes.'

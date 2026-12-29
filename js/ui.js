@@ -7,8 +7,9 @@ import { PROFILE, UI_STRINGS } from '../data/profile.js';
 export const STATION_IDS = ['career', 'skills', 'github', 'cv', 'hobbies', 'contact'];
 
 export class GameUI {
-  constructor({ audio, onSelectStation, onResetCamera, onToggleFace, onToggleTheme, onClickOscar }) {
+  constructor({ audio, analytics, onSelectStation, onResetCamera, onToggleFace, onToggleTheme, onClickOscar }) {
     this.audio = audio;
+    this.analytics = analytics;
     this.onSelectStation = onSelectStation;
     this.onResetCamera = onResetCamera;
     this.onToggleFace = onToggleFace;
@@ -54,7 +55,10 @@ export class GameUI {
 
     document.getElementById('btn-lang-toggle').addEventListener('click', () => {
       this.audio.playClick();
-      this.setLanguage(this.lang === 'es' ? 'en' : 'es');
+      const prev = this.lang;
+      const next = this.lang === 'es' ? 'en' : 'es';
+      this.setLanguage(next);
+      this.analytics?.trackLanguageSwitch(prev, next);
     });
 
     document.getElementById('btn-face-toggle').addEventListener('click', () => {
@@ -65,6 +69,7 @@ export class GameUI {
       this.elDialogueAvatar.src = src;
       this.elHudAvatar.src = src;
       this.updateHudLabels();
+      this.analytics?.trackInteraction('face_mode', this.faceMode, this.lang);
     });
 
     document.getElementById('btn-theme-toggle').addEventListener('click', () => {
@@ -72,6 +77,7 @@ export class GameUI {
       this.isNight = !this.isNight;
       this.onToggleTheme(this.isNight);
       this.updateHudLabels();
+      this.analytics?.trackInteraction('theme', this.isNight ? 'night' : 'sunset', this.lang);
     });
 
     document.getElementById('btn-audio-toggle').addEventListener('click', () => {
@@ -88,6 +94,7 @@ export class GameUI {
     document.getElementById('btn-hud-cv').addEventListener('click', () => {
       this.audio.playAchievement();
       this.addXp(150);
+      this.analytics?.trackCvDownload(this.lang, 'hud');
       this.showToast(
         this.lang === 'es' ? '📄 ¡CV Descargado! (+150 XP)' : '📄 CV Downloaded! (+150 XP)'
       );
@@ -106,6 +113,7 @@ export class GameUI {
 
   startGame(lang) {
     this.lang = lang;
+    this.analytics?.trackStart(lang);
     this.audio.playStartGame();
     this.elStart.classList.add('hidden');
     this.elHud.classList.remove('hidden');
@@ -276,6 +284,7 @@ export class GameUI {
   openStation(id) {
     if (!STATION_IDS.includes(id)) return;
     this.activeStation = id;
+    this.analytics?.trackStationView(id, this.lang);
     const isNew = !this.visited.has(id);
     if (isNew) {
       this.visited.add(id);
@@ -382,6 +391,7 @@ export class GameUI {
         btn.addEventListener('click', () => {
           this.audio.playClick();
           const targetId = btn.getAttribute('data-jump-job');
+          this.analytics?.trackInteraction('career_timeline_jump', targetId, this.lang);
           this.elModalContent.querySelectorAll('[data-jump-job]').forEach((b) => b.classList.remove('active'));
           btn.classList.add('active');
           const el = document.getElementById(`job-node-${targetId}`);
@@ -448,7 +458,7 @@ export class GameUI {
                 <div class="quest-company">${prod.name}</div>
                 <div class="quest-meta">🌐 ${prod.domain} &nbsp;·&nbsp; <span style="color:#34d399;font-weight:700">${prod.badge[L]}</span></div>
               </div>
-              <a class="btn-link primary" style="padding:7px 12px;font-size:12px" href="${prod.url}" target="_blank" rel="noopener noreferrer">
+              <a class="btn-link primary" style="padding:7px 12px;font-size:12px" href="${prod.url}" target="_blank" rel="noopener noreferrer" data-track-product="${prod.name}">
                 ↗ ${s.actions.visitProduct}
               </a>
             </div>
@@ -465,7 +475,7 @@ export class GameUI {
             <div style="font-size:16px;font-weight:800;color:#fff">github.com/OscarEZP</div>
             <div style="font-size:12px;color:#94a3b8;margin-top:2px">TypeScript · NestJS · Node.js · GCP · AI/RAG · Terraform</div>
           </div>
-          <a class="btn-link primary" href="${PROFILE.github}" target="_blank" rel="noopener noreferrer">
+          <a class="btn-link primary" href="${PROFILE.github}" target="_blank" rel="noopener noreferrer" data-track-outbound="github_profile">
             🚀 ${s.actions.openGithub}
           </a>
         </div>
@@ -477,7 +487,7 @@ export class GameUI {
                 <div class="quest-company">${p.name}</div>
                 <div class="quest-meta">${p.type[L]} · ${p.year}</div>
               </div>
-              <a class="btn-link" style="padding:6px 11px;font-size:11.5px" href="${p.url}" target="_blank" rel="noopener noreferrer">
+              <a class="btn-link" style="padding:6px 11px;font-size:11.5px" href="${p.url}" target="_blank" rel="noopener noreferrer" data-track-outbound="repo_${p.name}">
                 ↗ ${s.actions.openRepo}
               </a>
             </div>
@@ -488,13 +498,24 @@ export class GameUI {
           </article>
         `).join('')}
       `;
+
+      this.elModalContent.querySelectorAll('[data-track-product]').forEach((a) => {
+        a.addEventListener('click', () => {
+          this.analytics?.trackProductClick(a.getAttribute('data-track-product'), a.href, this.lang);
+        });
+      });
+      this.elModalContent.querySelectorAll('[data-track-outbound]').forEach((a) => {
+        a.addEventListener('click', () => {
+          this.analytics?.trackOutboundClick(a.getAttribute('data-track-outbound'), a.href, this.lang);
+        });
+      });
     } else if (id === 'cv') {
       this.elModalContent.innerHTML = `
         <div class="action-row">
           <a id="modal-download-cv" class="btn-link primary" href="${PROFILE.cvPdfPath}" download="${PROFILE.cvFileName}">
             ⬇️ ${s.actions.downloadPdf}
           </a>
-          <a class="btn-link" href="${PROFILE.cvPdfPath}" target="_blank" rel="noopener noreferrer">
+          <a id="modal-open-cv-tab" class="btn-link" href="${PROFILE.cvPdfPath}" target="_blank" rel="noopener noreferrer">
             🔎 ${s.actions.openPdfTab}
           </a>
         </div>
@@ -511,7 +532,14 @@ export class GameUI {
         dlBtn.addEventListener('click', () => {
           this.audio.playAchievement();
           this.addXp(150);
+          this.analytics?.trackCvDownload(this.lang, 'cv_modal');
           this.showToast(L === 'es' ? '📄 ¡CV Descargado! (+150 XP)' : '📄 CV Downloaded! (+150 XP)');
+        });
+      }
+      const openTabBtn = document.getElementById('modal-open-cv-tab');
+      if (openTabBtn) {
+        openTabBtn.addEventListener('click', () => {
+          this.analytics?.trackCvOpenTab(this.lang);
         });
       }
     } else if (id === 'hobbies') {
@@ -570,11 +598,23 @@ export class GameUI {
         </div>
 
         <div class="action-row" style="margin-top:4px">
-          <a class="btn-link primary" href="${PROFILE.cvPdfPath}" download="${PROFILE.cvFileName}">
+          <a id="contact-download-cv" class="btn-link primary" href="${PROFILE.cvPdfPath}" download="${PROFILE.cvFileName}">
             ⬇️ ${s.actions.downloadPdf}
           </a>
         </div>
       `;
+
+      const contactCvBtn = document.getElementById('contact-download-cv');
+      if (contactCvBtn) {
+        contactCvBtn.addEventListener('click', () => {
+          this.analytics?.trackCvDownload(this.lang, 'contact_modal');
+        });
+      }
+      this.elModalContent.querySelectorAll('a[target="_blank"], a[href^="mailto:"]').forEach((a) => {
+        a.addEventListener('click', () => {
+          this.analytics?.trackOutboundClick(a.textContent.trim(), a.href, this.lang);
+        });
+      });
 
       const copyBtn = document.getElementById('btn-copy-email');
       if (copyBtn) {
@@ -583,6 +623,7 @@ export class GameUI {
             await navigator.clipboard.writeText(PROFILE.email);
           } catch (_) {}
           this.audio.playClick();
+          this.analytics?.trackInteraction('copy_email', PROFILE.email, this.lang);
           copyBtn.textContent = `✅ ${s.actions.copied}`;
           setTimeout(() => {
             copyBtn.textContent = `📋 ${s.actions.copyEmail}`;

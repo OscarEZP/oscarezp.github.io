@@ -21,6 +21,8 @@ export const PROFILE = {
   github: 'https://github.com/OscarEZP',
   linkedin: 'https://www.linkedin.com/in/oscarezp',
   website: 'https://oscarezp.github.io/',
+  // Replace with your Google Analytics 4 Measurement ID (e.g. 'G-XXXXXXXXXX')
+  gaMeasurementId: 'G-58WLVJ3D5B',
   cvPdfPath: './assets/Oscar_Zambrano_CV.pdf',
   cvFileName: 'Oscar_Zambrano_CV.pdf',
   photoPath: './assets/oscar-photo.jpg',
