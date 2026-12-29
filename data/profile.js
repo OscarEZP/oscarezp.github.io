@@ -61,7 +61,6 @@ export const PROFILE = {
       period: { es: 'Ene 2026 – Presente', en: 'Jan 2026 – Present' },
       location: { es: 'Málaga, España', en: 'Málaga, Spain' },
       badge: 'CURRENT QUEST',
-      xp: 980,
       color: '#38bdf8',
       highlights: {
         es: [
@@ -86,7 +85,6 @@ export const PROFILE = {
       period: { es: 'Nov 2024 – Ene 2026', en: 'Nov 2024 – Jan 2026' },
       location: { es: 'Málaga, España', en: 'Málaga, Spain' },
       badge: 'CLOUD OPS',
-      xp: 890,
       color: '#818cf8',
       highlights: {
         es: [
@@ -111,7 +109,6 @@ export const PROFILE = {
       period: { es: 'Ene 2023 – Nov 2024', en: 'Jan 2023 – Nov 2024' },
       location: { es: 'Málaga, España', en: 'Málaga, Spain' },
       badge: 'TECH LEAD',
-      xp: 920,
       color: '#f472b6',
       highlights: {
         es: [
@@ -136,7 +133,6 @@ export const PROFILE = {
       period: { es: 'Ene 2020 – Abr 2023', en: 'Jan 2020 – Apr 2023' },
       location: { es: 'Santiago, Chile', en: 'Santiago, Chile' },
       badge: 'FINTECH · GCP',
-      xp: 960,
       color: '#34d399',
       highlights: {
         es: [
@@ -161,7 +157,6 @@ export const PROFILE = {
       period: { es: 'Jul 2018 – Ene 2020', en: 'Jul 2018 – Jan 2020' },
       location: { es: 'Santiago, Chile', en: 'Santiago, Chile' },
       badge: 'DATA & AGILE',
-      xp: 780,
       color: '#fbbf24',
       highlights: {
         es: [
@@ -184,7 +179,6 @@ export const PROFILE = {
       period: { es: 'Ago 2017 – Jul 2018', en: 'Aug 2017 – Jul 2018' },
       location: { es: 'Santiago, Chile', en: 'Santiago, Chile' },
       badge: 'STARTUP',
-      xp: 650,
       color: '#fb923c',
       highlights: {
         es: [
@@ -205,7 +199,6 @@ export const PROFILE = {
       period: { es: 'Mar 2014 – Ago 2017', en: 'Mar 2014 – Aug 2017' },
       location: { es: 'Chile & Venezuela', en: 'Chile & Venezuela' },
       badge: 'ORIGIN STORY',
-      xp: 540,
       color: '#a78bfa',
       highlights: {
         es: [
@@ -417,14 +410,7 @@ export const PROFILE = {
 
 export const UI_STRINGS = {
   es: {
-    startBadge: 'PORTFOLIO INTERACTIVO 3D · EDICIÓN VIDEOJUEGO',
-    startSubtitle: 'Explora mi estudio en 3D, habla con mi personaje y descubre más de 11 años de ingeniería de software, proyectos y hobbies.',
-    chooseLang: '¿En qué idioma quieres comenzar la aventura?',
-    startBtnEs: '🇪🇸 Español — Comenzar',
-    startBtnEn: '🇬🇧 English — Start',
-    controlsHint: 'Arrastra para rotar · Rueda para zoom · Clic en objetos 3D · Teclas 1-6 o WASD',
     hudTitle: 'ESTUDIO DE OSCAR',
-    discovered: 'Descubiertos',
     downloadCv: 'Descargar CV',
     facePhoto: 'Rostro: Foto',
     faceAvatar: 'Rostro: 3D',
@@ -436,10 +422,10 @@ export const UI_STRINGS = {
     closeModal: 'Volver al Estudio [ESC]',
     dialogueSpeaker: 'Oscar Zambrano',
     dialogueRole: 'Ingeniero de Software Senior · Málaga',
-    dialogueWelcome: '¡Bienvenido a mi estudio 3D! Soy Oscar. Estoy aquí en mi ordenador trabajando entre backends, cloud, IA y robots. ¿Qué te gustaría explorar primero?',
+    dialogueWelcome: 'Este es mi estudio. En la pared está mi carrera, año a año: toca una placa para revivir ese capítulo, o cualquier objeto de la mesa.',
     stations: {
       career: { label: 'Mi Carrera', short: 'Carrera', icon: '🖥️', key: '1', tip: 'Monitor Principal · Trayectoria 2014–2026' },
-      skills: { label: 'Skills & Tech', short: 'Skills', icon: '⚡', key: '2', tip: 'Árbol de Habilidades RPG & Certificaciones' },
+      skills: { label: 'Skills & Tech', short: 'Skills', icon: '⚡', key: '2', tip: 'Dónde he usado cada tecnología y certificaciones' },
       github: { label: 'Productos & GitHub', short: 'Productos', icon: '🚀', key: '3', tip: 'Productos en producción (CGT Gestiones, LeadyFlow) y GitHub' },
       cv: { label: 'Descargar CV', short: 'CV PDF', icon: '📄', key: '4', tip: 'Ver y descargar mi currículum oficial en PDF' },
       hobbies: { label: 'Hobbies', short: 'Hobbies', icon: '🏋️', key: '5', tip: '6 años de CrossFit, café y vida personal' },
@@ -447,7 +433,7 @@ export const UI_STRINGS = {
     },
     modalHeaders: {
       career: { title: 'Línea de Tiempo · Mi Carrera', subtitle: 'De 2014 a 2026: Venezuela 🇻🇪 → Chile 🇨🇱 → Málaga, España 🇪🇸' },
-      skills: { title: 'Árbol de Habilidades & Certificaciones', subtitle: 'Stack técnico, idiomas y formación académica' },
+      skills: { title: 'Stack y certificaciones', subtitle: 'Stack técnico, idiomas y formación académica' },
       github: { title: 'Productos en Producción & GitHub', subtitle: 'Productos reales desplegados, arquitectura IA/RAG y repositorios' },
       cv: { title: 'Currículum Vitae Oficial (PDF)', subtitle: 'Descarga instantánea del CV actualizado de Oscar Zambrano' },
       hobbies: { title: 'Hobbies & Fuera del Código', subtitle: 'Lo que me inspira cuando no estoy desplegando en producción' },
@@ -468,20 +454,12 @@ export const UI_STRINGS = {
       educationTitle: 'Formación Académica',
       certsTitle: 'Certificaciones',
       languagesTitle: 'Idiomas',
-      achievementUnlocked: '¡Logro Desbloqueado!',
       clickOscarHint: '💡 Tip: Haz clic en Oscar o en el robot del escritorio para interactuar',
       recNote: 'Puedes ver más recomendaciones y detalles verificados directamente en mi perfil de LinkedIn.',
     },
   },
   en: {
-    startBadge: 'INTERACTIVE 3D PORTFOLIO · VIDEO GAME EDITION',
-    startSubtitle: 'Explore my 3D studio, talk to my character, and discover 11+ years of software engineering, projects, and hobbies.',
-    chooseLang: 'Which language would you like to start in?',
-    startBtnEs: '🇪🇸 Español — Comenzar',
-    startBtnEn: '🇬🇧 English — Start',
-    controlsHint: 'Drag to orbit · Scroll to zoom · Click 3D objects · Keys 1-6 or WASD',
     hudTitle: "OSCAR'S STUDIO",
-    discovered: 'Discovered',
     downloadCv: 'Download CV',
     facePhoto: 'Face: Photo',
     faceAvatar: 'Face: 3D',
@@ -493,10 +471,10 @@ export const UI_STRINGS = {
     closeModal: 'Back to Studio [ESC]',
     dialogueSpeaker: 'Oscar Zambrano',
     dialogueRole: 'Senior Software Engineer · Málaga',
-    dialogueWelcome: "Welcome to my 3D studio! I'm Oscar. I'm right here at my desk building backends, cloud platforms, AI systems, and robotics software. Where shall we start?",
+    dialogueWelcome: "This is my studio. My career is on the wall, year by year: tap a plaque to relive that chapter, or any object on the desk.",
     stations: {
       career: { label: 'My Career', short: 'Career', icon: '🖥️', key: '1', tip: 'Main Monitor · 2014–2026 Timeline' },
-      skills: { label: 'Skills & Tech', short: 'Skills', icon: '⚡', key: '2', tip: 'RPG Skill Tree & Certifications' },
+      skills: { label: 'Skills & Tech', short: 'Skills', icon: '⚡', key: '2', tip: 'Where I used each technology, plus certifications' },
       github: { label: 'Products & GitHub', short: 'Products', icon: '🚀', key: '3', tip: 'Live products (CGT Gestiones, LeadyFlow) & GitHub' },
       cv: { label: 'Download CV', short: 'CV PDF', icon: '📄', key: '4', tip: 'Preview & download official PDF resume' },
       hobbies: { label: 'Hobbies', short: 'Hobbies', icon: '🏋️', key: '5', tip: '6 years of CrossFit, coffee & lifestyle' },
@@ -504,7 +482,7 @@ export const UI_STRINGS = {
     },
     modalHeaders: {
       career: { title: 'Career Timeline · 2014 – 2026', subtitle: '11+ years across Venezuela 🇻🇪 → Chile 🇨🇱 → Málaga, Spain 🇪🇸' },
-      skills: { title: 'Skill Tree & Certifications', subtitle: 'Tech stack, spoken languages, and education' },
+      skills: { title: 'Stack & Certifications', subtitle: 'Tech stack, spoken languages, and education' },
       github: { title: 'Live Products & GitHub Lab', subtitle: 'Shipped products, AI/RAG architectures, and repositories' },
       cv: { title: 'Official Resume / CV (PDF)', subtitle: "Instant download of Oscar Zambrano's latest CV" },
       hobbies: { title: 'Hobbies & Beyond the Code', subtitle: 'What keeps me inspired away from production deploys' },
@@ -525,7 +503,6 @@ export const UI_STRINGS = {
       educationTitle: 'Education',
       certsTitle: 'Certifications',
       languagesTitle: 'Languages',
-      achievementUnlocked: 'Achievement Unlocked!',
       clickOscarHint: '💡 Tip: Click on Oscar or the desk robot to interact!',
       recNote: 'View full verified profile and recommendations directly on LinkedIn.',
     },

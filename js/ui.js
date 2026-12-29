@@ -3,6 +3,7 @@
 // =============================================================================
 
 import { PROFILE, UI_STRINGS } from '../data/profile.js';
+import { RECRUITER } from '../data/recruiter.js';
 
 export const STATION_IDS = ['career', 'skills', 'github', 'cv', 'hobbies', 'contact'];
 
@@ -21,11 +22,9 @@ export class GameUI {
     this.isNight = false;
     this.activeStation = null;
     this.visited = new Set();
-    this.xp = 0;
     this.typeTimer = null;
 
     // DOM elements
-    this.elStart = document.getElementById('start-screen');
     this.elHud = document.getElementById('hud-top');
     this.elDock = document.getElementById('dialogue-dock');
     this.elHotspots = document.getElementById('hotspots-layer');
@@ -39,7 +38,6 @@ export class GameUI {
     this.elHudAvatar = document.getElementById('hud-avatar-mini');
     this.elQuickNav = document.getElementById('quick-nav');
     this.elTooltip = document.getElementById('hover-tooltip');
-    this.elToasts = document.getElementById('toast-container');
 
     this.hotspotPins = {};
     this.bindControls();
@@ -50,16 +48,7 @@ export class GameUI {
   }
 
   bindControls() {
-    document.getElementById('btn-start-es').addEventListener('click', () => this.startGame('es'));
-    document.getElementById('btn-start-en').addEventListener('click', () => this.startGame('en'));
 
-    document.getElementById('btn-lang-toggle').addEventListener('click', () => {
-      this.audio.playClick();
-      const prev = this.lang;
-      const next = this.lang === 'es' ? 'en' : 'es';
-      this.setLanguage(next);
-      this.analytics?.trackLanguageSwitch(prev, next);
-    });
 
     document.getElementById('btn-face-toggle').addEventListener('click', () => {
       this.audio.playClick();
@@ -93,11 +82,7 @@ export class GameUI {
 
     document.getElementById('btn-hud-cv').addEventListener('click', () => {
       this.audio.playAchievement();
-      this.addXp(150);
       this.analytics?.trackCvDownload(this.lang, 'hud');
-      this.showToast(
-        this.lang === 'es' ? '📄 ¡CV Descargado! (+150 XP)' : '📄 CV Downloaded! (+150 XP)'
-      );
     });
 
     document.getElementById('btn-modal-close').addEventListener('click', () => {
@@ -111,20 +96,27 @@ export class GameUI {
     });
   }
 
-  startGame(lang) {
-    this.lang = lang;
-    this.analytics?.trackStart(lang);
-    this.audio.playStartGame();
-    this.elStart.classList.add('hidden');
-    this.elHud.classList.remove('hidden');
+  // Studio mode on/off (the story and the intro have their own panel)
+  showStudio(message) {
     this.elDock.classList.remove('hidden');
     this.elHotspots.classList.remove('hidden');
-
+    document.body.dataset.mode = 'studio';
     this.buildHotspotPins();
     this.renderQuickNav();
     this.updateHudLabels();
-    this.say(this.t().dialogueWelcome);
-    this.onResetCamera(true);
+    this.say(message || this.t().dialogueWelcome);
+  }
+
+  hideStudio() {
+    if (this.typeTimer) clearInterval(this.typeTimer);
+    this.closeModal();
+    this.elDock.classList.add('hidden');
+    this.elHotspots.classList.add('hidden');
+  }
+
+  setJourney(done, total, tech) {
+    this.journey = { done, total, tech };
+    this.updateProgress();
   }
 
   setLanguage(lang) {
@@ -133,6 +125,7 @@ export class GameUI {
     this.updateHudLabels();
     this.buildHotspotPins();
     this.renderQuickNav();
+    if (this.typeTimer) clearInterval(this.typeTimer);
     this.elDialogueText.textContent = this.t().dialogueWelcome;
     if (this.activeStation) {
       this.renderModalContent(this.activeStation);
@@ -143,7 +136,7 @@ export class GameUI {
     const s = this.t();
     document.getElementById('hud-title').textContent = s.hudTitle;
     document.getElementById('hud-cv-label').textContent = s.downloadCv;
-    document.getElementById('btn-lang-toggle').textContent = this.lang === 'es' ? '🌐 ES → EN' : '🌐 EN → ES';
+    document.getElementById('btn-lang-toggle').textContent = this.lang === 'es' ? 'English' : 'Español';
     document.getElementById('btn-face-toggle').textContent = `🧑 ${this.faceMode === 'avatar' ? s.faceAvatar : s.facePhoto}`;
     document.getElementById('btn-theme-toggle').textContent = this.isNight ? `🌙 ${s.nightMode}` : `🌅 ${s.dayMode}`;
     document.getElementById('dialogue-speaker').textContent = s.dialogueSpeaker;
@@ -156,40 +149,17 @@ export class GameUI {
 
   updateAudioButton(on) {
     const s = this.t();
-    document.getElementById('btn-audio-toggle').textContent = on ? `🔊 ${s.soundOn}` : `🔇 ${s.soundOff}`;
+    const audioBtn = document.getElementById('btn-audio-toggle');
+    audioBtn.innerHTML = `${on ? '🔊' : '🔇'} <span>${on ? s.soundOn : s.soundOff}</span>`;
+    audioBtn.setAttribute('aria-label', on ? s.soundOn : s.soundOff);
   }
 
   updateProgress() {
-    const s = this.t();
-    const count = this.visited.size;
-    const total = STATION_IDS.length;
-    document.getElementById('hud-progress-label').textContent = `${s.discovered}: ${count}/${total}`;
-    document.getElementById('hud-xp').textContent = `${this.xp} XP`;
-    document.getElementById('hud-progress-fill').style.width = `${Math.round((count / total) * 100)}%`;
-  }
-
-  addXp(points) {
-    this.xp += points;
-    this.updateProgress();
-  }
-
-  showToast(message) {
-    const toast = document.createElement('div');
-    toast.className = 'toast';
-    toast.innerHTML = `
-      <span style="font-size:20px">🏆</span>
-      <div>
-        <div class="toast-title">${this.t().actions.achievementUnlocked}</div>
-        <div class="toast-body">${message}</div>
-      </div>
-    `;
-    this.elToasts.appendChild(toast);
-    setTimeout(() => {
-      toast.style.opacity = '0';
-      toast.style.transform = 'translateX(-16px)';
-      toast.style.transition = 'all 0.3s ease';
-      setTimeout(() => toast.remove(), 320);
-    }, 3400);
+    const { done, total, tech } = this.journey || { done: 0, total: 7, tech: 0 };
+    const es = this.lang === 'es';
+    document.getElementById('hud-progress-label').textContent = `${es ? 'Capítulos' : 'Chapters'} ${done}/${total}`;
+    document.getElementById('hud-xp').textContent = `${tech} ${es ? 'tecnologías' : 'technologies'}`;
+    document.getElementById('hud-progress-fill').style.width = `${Math.round((done / total) * 100)}%`;
   }
 
   say(text) {
@@ -285,26 +255,8 @@ export class GameUI {
     if (!STATION_IDS.includes(id)) return;
     this.activeStation = id;
     this.analytics?.trackStationView(id, this.lang);
-    const isNew = !this.visited.has(id);
-    if (isNew) {
-      this.visited.add(id);
-      this.addXp(100);
-      this.audio.playAchievement();
-      const label = this.t().stations[id].label;
-      this.showToast(`${label} (+100 XP)`);
-      if (this.visited.size === STATION_IDS.length) {
-        setTimeout(() => {
-          this.addXp(300);
-          this.showToast(
-            this.lang === 'es'
-              ? '🌟 ¡100% Explorado! Maestro del Estudio (+300 XP)'
-              : '🌟 100% Explored! Studio Master (+300 XP)'
-          );
-        }, 1200);
-      }
-    } else {
-      this.audio.playOpen();
-    }
+    this.visited.add(id);
+    this.audio.playOpen();
 
     this.buildHotspotPins();
     this.renderQuickNav();
@@ -316,9 +268,7 @@ export class GameUI {
   closeModal() {
     this.activeStation = null;
     this.elModal.classList.add('hidden');
-    if (this.elStart.classList.contains('hidden')) {
-      this.elDock.classList.remove('hidden');
-    }
+    if (document.body.dataset.mode === 'studio') this.elDock.classList.remove('hidden');
     this.renderQuickNav();
   }
 
@@ -372,7 +322,7 @@ export class GameUI {
                     <div class="quest-role">${job.role[L]}</div>
                     <div class="quest-meta">📅 ${job.period[L]} &nbsp;·&nbsp; 📍 ${job.location[L]}</div>
                   </div>
-                  <span class="quest-badge" style="color:${job.color}">${job.badge} · +${job.xp} XP</span>
+                  <span class="quest-badge" style="color:${job.color}">${job.badge}</span>
                 </div>
                 <ul class="quest-list">
                   ${job.highlights[L].map((h) => `<li>${h}</li>`).join('')}
@@ -525,15 +475,13 @@ export class GameUI {
           <div class="quest-meta">📍 ${PROFILE.location[L]} · 📧 ${PROFILE.email} · 📱 ${PROFILE.phone}</div>
           <p style="margin-top:8px;font-size:12.5px;line-height:1.5;color:#cbd5e1">${PROFILE.summary[L]}</p>
         </div>
-        <iframe class="cv-frame" src="${PROFILE.cvPdfPath}" title="Oscar Zambrano CV PDF"></iframe>
+        ${RECRUITER.pages.map((src, i) => `<img class="cv-page" src="${src}" width="1500" height="2121" alt="CV, ${i + 1}" />`).join('')}
       `;
       const dlBtn = document.getElementById('modal-download-cv');
       if (dlBtn) {
         dlBtn.addEventListener('click', () => {
           this.audio.playAchievement();
-          this.addXp(150);
-          this.analytics?.trackCvDownload(this.lang, 'cv_modal');
-          this.showToast(L === 'es' ? '📄 ¡CV Descargado! (+150 XP)' : '📄 CV Downloaded! (+150 XP)');
+              this.analytics?.trackCvDownload(this.lang, 'cv_modal');
         });
       }
       const openTabBtn = document.getElementById('modal-open-cv-tab');

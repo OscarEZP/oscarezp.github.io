@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { CHAPTERS } from '../data/story.js';
 
 function createWoodTexture() {
   const c = document.createElement('canvas');
@@ -229,32 +230,32 @@ function createVerticalMonitorTexture() {
 
   ctx.fillStyle = '#38bdf8';
   ctx.font = 'bold 20px monospace';
-  ctx.fillText('SKILL MATRIX', 24, 46);
+  ctx.fillText('STACK', 24, 46);
 
-  const bars = [
-    ['Node.js / TS', 0.96, '#38bdf8'],
-    ['NestJS / API', 0.94, '#818cf8'],
-    ['GCP / Cloud', 0.92, '#34d399'],
-    ['K8s / Rabbit', 0.88, '#f472b6'],
-    ['AI / RAG', 0.90, '#fbbf24'],
-    ['Python / Go', 0.84, '#60a5fa'],
-    ['SQL / NoSQL', 0.93, '#2dd4bf'],
+  // Each technology with the jobs where it was really used (source: CV)
+  const rows = [
+    ['Node.js / TS', 'KASTOR Chek Talan Alisys', '#8bd450'],
+    ['Google Cloud', 'everis Chek Krell', '#7cc4ff'],
+    ['MongoDB', 'Chek Talan', '#3ddc97'],
+    ['MySQL', 'Chek Alisys', '#ffb454'],
+    ['Angular', 'KASTOR everis Chek', '#ff7a7a'],
+    ['Kafka / Java', 'Talan', '#ff6fa3'],
+    ['K8s / RabbitMQ', 'Alisys', '#5cf2ff'],
+    ['RAG / Bedrock', 'Alisys', '#ffd66b'],
   ];
-
-  bars.forEach(([label, pct, color], idx) => {
-    const y = 96 + idx * 54;
-    ctx.fillStyle = '#cbd5e1';
-    ctx.font = 'bold 15px monospace';
-    ctx.fillText(label, 24, y);
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(24, y + 10, 272, 16);
+  rows.forEach(([label, where, color], idx) => {
+    const y = 88 + idx * 49;
     ctx.fillStyle = color;
-    ctx.fillRect(24, y + 10, 272 * pct, 16);
+    ctx.font = 'bold 19px monospace';
+    ctx.fillText(label, 24, y);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '14px monospace';
+    ctx.fillText(where, 24, y + 20);
   });
 
   ctx.fillStyle = '#94a3b8';
   ctx.font = '13px monospace';
-  ctx.fillText('GCP ACE CERTIFIED · 2022', 24, 488);
+  ctx.fillText('GCP Associate Cloud Eng. 2022', 24, 492);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -313,8 +314,9 @@ function createGithubSignTexture() {
   ctx.strokeRect(10, 10, 492, 140);
 
   ctx.fillStyle = '#38bdf8';
-  ctx.font = 'bold 42px monospace';
-  ctx.fillText('</> github/OscarEZP', 24, 96);
+  ctx.font = 'bold 38px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('github/OscarEZP', 256, 93);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -593,7 +595,7 @@ export function createStudioEnvironment(scene) {
   // ---------------------------------------------------------------------------
   const skillsMonGroup = new THREE.Group();
   skillsMonGroup.position.set(1.04, 0.78, 0.46);
-  skillsMonGroup.rotation.y = -2.12;
+  skillsMonGroup.rotation.y = -0.42; // Faces the visitor
 
   const sStand = new THREE.Mesh(new RoundedBoxGeometry(0.18, 0.025, 0.14, 2, 0.008), metalMat);
   sStand.position.y = 0.012;
@@ -669,7 +671,7 @@ export function createStudioEnvironment(scene) {
   registerInteractive(
     'github',
     githubGroup,
-    new THREE.Vector3(0.0, 2.30, -2.42),
+    new THREE.Vector3(0.0, 1.5, -2.42),
     new THREE.Vector3(0.0, 1.98, 0.35),
     new THREE.Vector3(0.0, 1.96, -2.50)
   );
@@ -924,6 +926,80 @@ export function createStudioEnvironment(scene) {
     }
   });
 
+  // ---------------------------------------------------------------------------
+  // CAREER WALL: one plaque per chapter; it lights up once the chapter is solved
+  // ---------------------------------------------------------------------------
+  const plaques = CHAPTERS.map((ch, i) => {
+    const c = document.createElement('canvas');
+    c.width = 320;
+    c.height = 200;
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const paint = (lit) => {
+      const g = c.getContext('2d');
+      g.fillStyle = lit ? ch.color : '#1b2338';
+      g.fillRect(0, 0, 320, 200);
+      g.fillStyle = lit ? '#10131f' : '#8b97b5';
+      g.textAlign = 'center';
+      g.font = '800 92px "Archivo", Arial, sans-serif';
+      g.fillText(ch.year, 160, 104);
+      g.font = '700 36px "Archivo", Arial, sans-serif';
+      g.fillText(ch.id === 'earlier' ? 'Caracas' : ch.company, 160, 158);
+      tex.needsUpdate = true;
+    };
+    paint(false);
+    const m = new THREE.Mesh(
+      new RoundedBoxGeometry(0.62, 0.39, 0.05, 2, 0.015),
+      new THREE.MeshStandardMaterial({ color: 0x0b1020 })
+    );
+    m.position.set((i - 3.5) * 0.7, 2.56, -2.5);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.35), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+    face.position.z = 0.027;
+    m.add(face);
+    studio.add(m);
+    [m, face].forEach((o) => { o.userData.interactiveId = `chapter-${i}`; hoverTargets.push(o); });
+    return paint;
+  });
+
+  // Chapter 8: blank until a visitor writes their company in the finale
+  const nextCanvas = document.createElement('canvas');
+  nextCanvas.width = 320;
+  nextCanvas.height = 200;
+  const nextTex = new THREE.CanvasTexture(nextCanvas);
+  nextTex.colorSpace = THREE.SRGBColorSpace;
+  function setNextCompany(name = '') {
+    const g = nextCanvas.getContext('2d');
+    g.fillStyle = name ? '#ffffff' : '#0b1020';
+    g.fillRect(0, 0, 320, 200);
+    g.strokeStyle = '#ffd66b';
+    g.lineWidth = 10;
+    g.setLineDash(name ? [] : [22, 16]);
+    g.strokeRect(9, 9, 302, 182);
+    g.fillStyle = name ? '#10131f' : '#ffd66b';
+    g.textAlign = 'center';
+    let size = name ? 64 : 110;
+    do { g.font = `800 ${size}px "Archivo", Arial, sans-serif`; size -= 4; } while (size > 18 && g.measureText(name || '8').width > 274);
+    g.textBaseline = 'middle';
+    g.fillText(name || '8', 160, 106);
+    nextTex.needsUpdate = true;
+  }
+  setNextCompany();
+  const nextFace = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.37), new THREE.MeshBasicMaterial({ map: nextTex, toneMapped: false }));
+  nextFace.position.set(3.5 * 0.7, 2.56, -2.47);
+  nextFace.userData.interactiveId = 'next';
+  hoverTargets.push(nextFace);
+  studio.add(nextFace);
+
+  // The event orb: the way into the story
+  const orb = new THREE.Group();
+  orb.position.set(-0.1, 1.0, 0.66);
+  const orbCore = new THREE.Mesh(new THREE.SphereGeometry(0.05, 20, 16), new THREE.MeshBasicMaterial({ color: 0xfff0b8, toneMapped: false }));
+  const orbHalo = new THREE.Mesh(new THREE.SphereGeometry(0.09, 20, 16), new THREE.MeshBasicMaterial({ color: 0xffd66b, transparent: true, opacity: 0.3, depthWrite: false }));
+  const orbLight = new THREE.PointLight(0xffd66b, 0.7, 2.2);
+  orb.add(orbCore, orbHalo, orbLight);
+  studio.add(orb);
+  [orbCore, orbHalo].forEach((o) => { o.userData.interactiveId = 'event'; hoverTargets.push(o); });
+
   let robotSpinTimer = 0;
   function triggerRobotDance() {
     robotSpinTimer = 1.6;
@@ -1084,6 +1160,9 @@ export function createStudioEnvironment(scene) {
       b.ring.material.opacity = 0.45 + Math.sin(elapsed * 3.2 + b.phase) * 0.3;
     });
 
+    orb.position.y = 1.0 + Math.sin(elapsed * 2) * 0.03;
+    orbHalo.scale.setScalar(1.1 + Math.sin(elapsed * 4) * 0.2);
+
     // Spin travel globe gently
     globeSphere.rotation.y = elapsed * 0.35;
     continent.rotation.y = elapsed * 0.35;
@@ -1120,6 +1199,9 @@ export function createStudioEnvironment(scene) {
     setNightMode,
     setMonitorLabel,
     triggerRobotDance,
+    lightPlaque: (i) => plaques[i](true),
+    setNextCompany,
+    orbPosition: orb.position,
     update,
   };
 }

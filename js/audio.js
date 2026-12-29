@@ -89,6 +89,16 @@ export class GameAudio {
     this.tone(659.25, 0.12, 'sine', 0.06, 0.07);
   }
 
+  // --- Story mode ---
+  tick() { this.tone(340, 0.06, 'triangle', 0.06); }
+  good() { this.tone(587.33, 0.1, 'triangle', 0.07); this.tone(880, 0.16, 'sine', 0.06, 0.07); }
+  bad() { this.tone(196, 0.16, 'sawtooth', 0.035); this.tone(155.56, 0.2, 'sawtooth', 0.03, 0.09); }
+  thud() { this.tone(92, 0.2, 'sine', 0.2); this.tone(180, 0.07, 'triangle', 0.08); }
+  rise(k) { this.tone(220 * Math.pow(2, k * 2), 0.14, 'triangle', 0.05); }
+  robot() { this.playRobotBeep(); }
+  win() { [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((n, i) => this.tone(n, 0.3, 'triangle', 0.07, i * 0.08)); }
+  travel() { [293.66, 369.99, 440, 587.33, 739.99].forEach((n, i) => this.tone(n, 0.7, 'sine', 0.035, i * 0.2)); }
+
   playTypeBlip() {
     this.tone(420 + Math.random() * 140, 0.025, 'triangle', 0.015);
   }

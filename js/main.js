@@ -10,6 +10,10 @@ import { GameAnalytics } from './analytics.js';
 import { createOscarCharacter } from './character.js';
 import { createStudioEnvironment } from './studio.js';
 import { GameUI, STATION_IDS } from './ui.js';
+import { createStoryWorld } from './story-world.js';
+import { StoryUI } from './story-ui.js';
+import { RecruiterUI } from './recruiter-ui.js';
+import { CHAPTERS, STORY_UI } from '../data/story.js';
 
 // -----------------------------------------------------------------------------
 // 1. Renderer, Scene & Camera Setup
@@ -29,9 +33,9 @@ scene.fog = new THREE.FogExp2(0x131f38, 0.038);
 
 const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 40);
 
-// Default Hero Overview: Closer flattering 3/4 view showcasing cel-shaded Oscar & desk!
-const HERO_CAM_POS = new THREE.Vector3(1.12, 1.84, 3.05);
-const HERO_CAM_TARGET = new THREE.Vector3(0.0, 1.08, -0.12);
+// Default overview: Oscar, his desk and the whole career wall behind him
+const HERO_CAM_POS = new THREE.Vector3(0.9, 2.0, window.innerWidth < 760 ? 5.4 : 4.0);
+const HERO_CAM_TARGET = new THREE.Vector3(0.0, 1.56, -0.4);
 camera.position.copy(HERO_CAM_POS);
 
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -47,6 +51,12 @@ controls.enablePan = false;
 // -----------------------------------------------------------------------------
 // 2. Build Studio Diorama & 3D Oscar Character Seated at Computer
 // -----------------------------------------------------------------------------
+// Canvas textures need the typeface before they are painted (never wait long for it)
+await Promise.race([
+  Promise.all(['800 64px Archivo', '700 64px Archivo'].map((f) => document.fonts.load(f))).catch(() => {}),
+  new Promise((r) => setTimeout(r, 1800)),
+]);
+
 const studio = createStudioEnvironment(scene);
 
 const oscar = createOscarCharacter({
@@ -69,9 +79,9 @@ const audio = new GameAudio();
 const analytics = new GameAnalytics(PROFILE.gaMeasurementId);
 
 let cameraFlight = null;
-let gameStarted = false;
+let mode = 'intro'; // intro | story | finale | studio
+let busy = false; // a wipe between worlds is running
 let factIndex = 0;
-let robotClickedOnce = false;
 
 function flyCameraTo(pos, target) {
   cameraFlight = {
@@ -95,10 +105,6 @@ function handleClickOscar() {
   const msg = facts[factIndex % facts.length];
   factIndex += 1;
   ui.say(msg);
-  if (factIndex === 1) {
-    ui.addXp(50);
-    ui.showToast(ui.lang === 'es' ? '👋 ¡Saludaste a Oscar! (+50 XP)' : '👋 You greeted Oscar! (+50 XP)');
-  }
 }
 
 const ui = new GameUI({
@@ -114,11 +120,7 @@ const ui = new GameUI({
     studio.setMonitorLabel(stationId.toUpperCase());
     ui.openStation(stationId);
   },
-  onResetCamera: (isFirstStart = false) => {
-    if (isFirstStart) {
-      gameStarted = true;
-      oscar.triggerEmote('glasses');
-    }
+  onResetCamera: () => {
     oscar.setAttention(false);
     studio.setMonitorLabel('CAREER · 11+ YRS');
     flyCameraTo(HERO_CAM_POS, HERO_CAM_TARGET);
@@ -131,6 +133,163 @@ const ui = new GameUI({
     scene.fog.color.setHex(isNight ? 0x060a16 : 0x0e172a);
   },
   onClickOscar: handleClickOscar,
+});
+
+// -----------------------------------------------------------------------------
+// 3b. Story mode: intro → seven chapters → finale back in the studio
+// -----------------------------------------------------------------------------
+const WALL_CAM_TARGET = new THREE.Vector3(0, 1.72, -1.2);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const wipeEl = document.getElementById('wipe');
+
+async function wipe(color, swap) {
+  wipeEl.style.background = color;
+  wipeEl.classList.add('on');
+  await wait(580);
+  swap();
+  await wait(120);
+  wipeEl.classList.remove('on');
+}
+
+const world = createStoryWorld({
+  sfx: audio,
+  getLang: () => ui.lang,
+  getUi: () => STORY_UI[ui.lang],
+  onProgress: (...a) => story.progress(...a),
+  onNote: (key) => story.note(key),
+  onHold: (on) => story.held(on),
+  onDone: async (i) => {
+    story.solved.add(i);
+    studio.lightPlaque(i);
+    ui.setJourney(story.solved.size, CHAPTERS.length, story.tech.size);
+    analytics.trackChapterComplete(CHAPTERS[i], i, story.solved.size, ui.lang);
+    await wait(1300); // Let the visitor enjoy the moment before the facts
+    if (mode === 'story' && world.current === i && world.done) story.result(i);
+  },
+});
+
+function setMode(next) {
+  mode = next;
+  document.body.dataset.mode = next;
+  if (next !== 'studio') ui.hideStudio();
+  ui.showTooltip(null);
+  renderer.domElement.style.cursor = 'default';
+}
+
+async function openChapter(i, source = 'story') {
+  if (busy) return;
+  audio.playClick();
+  analytics.trackChapterView(CHAPTERS[i], i, ui.lang, source);
+  if (mode === 'story') {
+    story.chapter(i);
+    layout();
+    world.enter(i);
+    return;
+  }
+  busy = true;
+  audio.playStartGame();
+  ui.hideStudio();
+  flyCameraTo(studio.orbPosition.clone().add(new THREE.Vector3(0.05, 0.03, 0.3)), studio.orbPosition);
+  await wait(420);
+  await wipe(CHAPTERS[i].color, () => {
+    setMode('story');
+    story.chapter(i);
+    layout();
+    world.enter(i, true);
+  });
+  busy = false;
+}
+
+async function openStudio(finale) {
+  if (busy) return;
+  audio.playClick();
+  const swap = () => {
+    if (finale === 'finale') {
+      setMode('finale');
+      story.finale();
+      analytics.trackFinaleView(story.solved.size, ui.lang);
+      cameraFlight = null;
+      oscar.setAttention(true);
+      oscar.triggerEmote('celebrate');
+    } else {
+      setMode('studio');
+      story.hide();
+      ui.showStudio();
+      oscar.triggerEmote('wave');
+      flyCameraTo(HERO_CAM_POS, HERO_CAM_TARGET);
+    }
+    layout();
+  };
+  if (mode !== 'story') return swap();
+  busy = true;
+  await wipe('#ffd66b', swap);
+  busy = false;
+}
+
+const story = new StoryUI({
+  analytics,
+  onStart: () => { analytics.trackStart(ui.lang); openChapter(0, 'intro'); },
+  onStudio: (where) => openStudio(where),
+  onChapter: openChapter,
+  onAct: () => world.act(),
+  onHold: (on) => { if (mode === 'story') world.hold(on); },
+  onRecruiter: (section, source) => recruiter.open(section, source || 'story'),
+  onCompany: (name) => studio.setNextCompany(name),
+  onContact: () => analytics.trackOutboundClick('chapter_8_email', 'mailto', ui.lang),
+  isHoldGame: (i) => world.isHoldGame(i),
+});
+
+const recruiter = new RecruiterUI({
+  analytics,
+  onChapter: (i, source) => openChapter(i, source || 'recruiter'),
+  onLang: () => document.getElementById('btn-lang-toggle').click(),
+  onToggle: () => { world.pointerUp(); keysPressed.clear(); },
+});
+document.getElementById('btn-hud-recruiter').addEventListener('click', () => {
+  audio.playClick();
+  recruiter.open(undefined, 'hud');
+});
+
+// The 3D view is centred in the space the story panel leaves free
+function layout() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const open = mode !== 'studio';
+  const rect = story.el.getBoundingClientRect();
+  const sheet = w <= 760;
+  const px = open && !sheet ? rect.width : 0;
+  const py = open && sheet ? rect.height : 0;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  if (open) camera.setViewOffset(w, h, -px / 2, py / 2, w, h);
+  else camera.clearViewOffset();
+  camera.fov = w / h < 0.8 ? 58 : 42;
+  camera.updateProjectionMatrix();
+  if (mode === 'finale') {
+    // Far enough back for the whole career wall to fit beside or above the panel
+    const freeW = (w - px) / h;
+    const reach = 3.15 / (Math.tan((camera.fov * Math.PI) / 360) * freeW);
+    controls.maxDistance = 30;
+    controls.target.copy(WALL_CAM_TARGET);
+    camera.position.set(0.2, 2.05, Math.max(3.4, reach - 2.5));
+  } else controls.maxDistance = 7.2;
+  world.resize(w, h, px, py, sheet ? 104 : 0); // On phones the year rail sits at the top
+}
+
+function applyLanguage(lang) {
+  document.documentElement.lang = lang;
+  if (mode === 'studio') ui.setLanguage(lang);
+  else { ui.lang = lang; ui.updateHudLabels(); }
+  story.setLang(lang);
+  recruiter.setLang(lang);
+  layout();
+}
+
+document.getElementById('btn-lang-toggle').addEventListener('click', () => {
+  const prev = ui.lang;
+  audio.playClick();
+  applyLanguage(prev === 'es' ? 'en' : 'es');
+  analytics.trackLanguageSwitch(prev, ui.lang, recruiter.isOpen ? 'recruiter' : mode);
 });
 
 // -----------------------------------------------------------------------------
@@ -156,7 +315,11 @@ function getInteractiveAt(clientX, clientY) {
 }
 
 renderer.domElement.addEventListener('pointermove', (e) => {
-  if (!gameStarted) return;
+  if (mode === 'story') {
+    renderer.domElement.style.cursor = world.pointerMove(e.clientX, e.clientY);
+    return;
+  }
+  if (mode !== 'studio') return;
   const id = getInteractiveAt(e.clientX, e.clientY);
   if (id !== hoveredId) {
     hoveredId = id;
@@ -171,6 +334,13 @@ renderer.domElement.addEventListener('pointermove', (e) => {
       tip = ui.lang === 'es' ? '👋 Oscar Zambrano — Haz clic para hablar' : '👋 Oscar Zambrano — Click to talk';
     } else if (id === 'robot') {
       tip = ui.lang === 'es' ? '🤖 Robot Alisys — ¡Haz clic para activar!' : '🤖 Alisys Robot — Click to activate!';
+    } else if (id === 'next') {
+      tip = STORY_UI[ui.lang].finaleTitle;
+    } else if (id === 'event') {
+      tip = STORY_UI[ui.lang].back;
+    } else if (id.startsWith('chapter-')) {
+      const c = CHAPTERS[Number(id.slice(8))];
+      tip = `${c.year} · ${c.company}. ${STORY_UI[ui.lang].wallTip}`;
     } else if (s.stations[id]) {
       tip = `${s.stations[id].icon} ${s.stations[id].tip}`;
     }
@@ -182,10 +352,17 @@ renderer.domElement.addEventListener('pointermove', (e) => {
 
 renderer.domElement.addEventListener('pointerdown', (e) => {
   pointerDownPos = { x: e.clientX, y: e.clientY };
+  if (mode === 'story') {
+    renderer.domElement.setPointerCapture(e.pointerId);
+    world.pointerDown(e.clientX, e.clientY);
+  }
 });
+renderer.domElement.addEventListener('contextmenu', (e) => { if (mode === 'story') e.preventDefault(); });
+window.addEventListener('pointercancel', () => { if (mode === 'story') world.pointerUp(); });
 
 renderer.domElement.addEventListener('pointerup', (e) => {
-  if (!gameStarted) return;
+  if (mode === 'story') { world.pointerUp(); return; }
+  if (mode !== 'studio') return;
   const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
   if (dist > 6) return; // Ignore orbit drags
 
@@ -204,11 +381,12 @@ renderer.domElement.addEventListener('pointerup', (e) => {
         ? '🤖 ¡Beep boop! Ese es mi compañero de pruebas de Alisys Robotics. En producción proceso sus eventos en tiempo real con Node.js, RabbitMQ y Kubernetes.'
         : '🤖 Beep boop! That is my Alisys Robotics test buddy. In production I process real-time robot events with Node.js, RabbitMQ, and Kubernetes.'
     );
-    if (!robotClickedOnce) {
-      robotClickedOnce = true;
-      ui.addXp(75);
-      ui.showToast(ui.lang === 'es' ? '🤖 ¡Ingeniero de Robótica! (+75 XP)' : '🤖 Robotics Engineer! (+75 XP)');
-    }
+  } else if (id === 'next') {
+    openStudio('finale');
+  } else if (id === 'event') {
+    openChapter(0, 'studio_orb');
+  } else if (id.startsWith('chapter-')) {
+    openChapter(Number(id.slice(8)), 'studio_plaque');
   } else if (STATION_IDS.includes(id)) {
     const info = studio.interactables[id];
     if (info) flyCameraTo(info.cameraPos, info.cameraTarget);
@@ -220,12 +398,13 @@ renderer.domElement.addEventListener('pointerup', (e) => {
 });
 
 // -----------------------------------------------------------------------------
-// 5. Keyboard Controls (1–7 Hotkeys, WASD / Arrows Orbit, SPACE Wave, ESC Back)
+// 5. Keyboard Controls (1–6 Hotkeys, WASD / Arrows Orbit, SPACE Wave, ESC Back)
 // -----------------------------------------------------------------------------
 const keysPressed = new Set();
 
 window.addEventListener('keydown', (e) => {
-  if (!gameStarted) return;
+  if (mode !== 'studio' || e.target.closest?.('input, textarea')) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
   keysPressed.add(e.key.toLowerCase());
 
   if (e.key === 'Escape') {
@@ -236,7 +415,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 
-  if (e.key === ' ') {
+  if (e.key === ' ' && !e.target.closest?.('button, a')) {
     e.preventDefault();
     handleClickOscar();
     return;
@@ -260,26 +439,59 @@ window.addEventListener('keyup', (e) => {
 // -----------------------------------------------------------------------------
 // 6. Responsive Resize & 60 FPS Render Loop
 // -----------------------------------------------------------------------------
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-});
+window.addEventListener('resize', layout);
+new ResizeObserver(layout).observe(story.el);
 
 const clock = new THREE.Clock();
 const projVec = new THREE.Vector3();
 
+// Slower machines get a lower render resolution instead of a choppy scene
+const ratios = [1.5, 1.25].filter((r) => r < Math.min(window.devicePixelRatio, 2));
+let frames = 0;
+let slow = -2; // Loading the scene is always slow: ignore the first windows
+let since = performance.now();
+function adaptResolution() {
+  frames += 1;
+  const now = performance.now();
+  const span = now - since;
+  if (span < 2000) return;
+  const fps = (frames * 1000) / span;
+  frames = 0;
+  since = now;
+  // Very long gaps mean the tab was in the background
+  if (fps > 45) slow = Math.min(slow, 0);
+  else if (fps > 8 && !document.hidden) slow += 1;
+  if (slow >= 2 && ratios.length) {
+    slow = 0;
+    renderer.setPixelRatio(ratios.shift());
+  }
+}
+
 function animate() {
   requestAnimationFrame(animate);
+  if (recruiter.isOpen) { // Nothing to draw behind the recruiter view
+    clock.getDelta();
+    frames = 0;
+    since = performance.now();
+    return;
+  }
+  adaptResolution();
   const dt = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.getElapsedTime();
 
-  // Gentle intro showcase camera orbit before user clicks Start
-  if (!gameStarted) {
-    camera.position.x = 1.15 + Math.sin(elapsed * 0.32) * 0.55;
-    camera.position.y = 1.82 + Math.sin(elapsed * 0.5) * 0.1;
-    camera.position.z = 3.05 + Math.cos(elapsed * 0.32) * 0.25;
-    controls.target.copy(HERO_CAM_TARGET);
+  if (mode === 'story') {
+    world.update(dt);
+    renderer.render(world.scene, world.camera);
+    return;
+  }
+
+  controls.enabled = mode === 'studio' && !busy;
+  // Gentle intro showcase camera orbit before the story starts
+  if (mode === 'intro' && !cameraFlight) {
+    camera.position.x = 0.95 + Math.sin(elapsed * 0.32) * 0.55;
+    camera.position.y = 1.95 + Math.sin(elapsed * 0.5) * 0.1;
+    camera.position.z = 3.85 + Math.cos(elapsed * 0.32) * 0.25;
+    controls.target.set(0.1, 1.42, -0.3);
   } else {
     // WASD / Arrow smooth orbit controls
     const orbitSpeed = 1.45 * dt;
@@ -316,7 +528,7 @@ function animate() {
   studio.update(elapsed, dt);
 
   // Project 3D hotspot anchors into 2D viewport coordinates
-  if (gameStarted) {
+  if (mode === 'studio') {
     const projected = {};
     STATION_IDS.forEach((id) => {
       const item = studio.interactables[id];
@@ -335,4 +547,19 @@ function animate() {
   renderer.render(scene, camera);
 }
 
+// Shareable links: ?lang=en picks the language, #recruiter and #cv open that view
+const urlLang = new URLSearchParams(location.search).get('lang');
+const asked = urlLang || navigator.language || 'es';
+const initialLang = asked.toLowerCase().startsWith('es') ? 'es' : 'en';
+applyLanguage(initialLang);
+const initialEntry = location.hash === '#cv' ? 'cv' : location.hash === '#recruiter' ? 'recruiter' : 'intro';
+analytics.trackEntry(initialLang, initialEntry, urlLang ? 'url' : 'browser');
+story.intro();
+layout();
 animate();
+function openFromHash(source = 'hash') {
+  if (location.hash === '#recruiter') recruiter.open(undefined, source);
+  if (location.hash === '#cv') recruiter.open('cv', source);
+}
+window.addEventListener('hashchange', () => openFromHash('hashchange'));
+openFromHash('direct_link');
