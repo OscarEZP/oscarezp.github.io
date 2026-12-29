@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Oscar Zambrano · 3D Interactive Dev Studio</title>
+  <link rel="stylesheet" href="./css/styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.min.js",
+        "three/addons/geometries/RoundedBoxGeometry.js": "./vendor/RoundedBoxGeometry.js",
+        "three/addons/controls/OrbitControls.js": "./vendor/OrbitControls.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Full-Viewport 3D WebGL Canvas -->
+  <canvas id="scene-canvas" aria-label="Oscar Zambrano 3D Interactive Studio"></canvas>
+
+  <!-- 3D Projected Floating Station Quest Markers -->
+  <div id="hotspots-layer" class="hidden" aria-hidden="false"></div>
+
+  <!-- Hover Tooltip -->
+  <div id="hover-tooltip" class="hover-tooltip hidden"></div>
+
+  <!-- Achievement Toast Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- ======================================================================= -->
+  <!-- START SCREEN: LANGUAGE SELECTION (ESPAÑOL / ENGLISH)                    -->
+  <!-- ======================================================================= -->
+  <div id="start-screen" class="start-screen">
+    <div class="start-card">
+      <div class="start-badge">PORTFOLIO INTERACTIVO 3D · VIDEO GAME EDITION</div>
+
+      <div class="start-avatar-wrap">
+        <img src="./assets/oscar-avatar.png" alt="Oscar Zambrano 3D Avatar" class="start-avatar" />
+        <span class="level-chip">LVL 11 · DEV</span>
+      </div>
+
+      <h1 class="start-title">Oscar Zambrano</h1>
+      <p class="start-role">Senior Software Engineer · Backend · Cloud · AI &amp; Robotics</p>
+      <p class="start-subtitle">
+        Explora mi estudio en 3D, interactúa con mi personaje y descubre toda mi carrera, proyectos en GitHub, CV descargable y hobbies.<br />
+        <span class="en-sub">Explore my 3D studio, talk to my character, and discover my career, GitHub projects, downloadable CV &amp; hobbies.</span>
+      </p>
+
+      <div class="lang-prompt">
+        ¿En qué idioma quieres comenzar? &nbsp;/&nbsp; Choose your language:
+      </div>
+
+      <div class="lang-buttons">
+        <button id="btn-start-es" class="btn-game btn-primary" type="button">
+          <span class="flag">🇪🇸</span>
+          <span>Español — Comenzar</span>
+        </button>
+        <button id="btn-start-en" class="btn-game btn-secondary" type="button">
+          <span class="flag">🇬🇧</span>
+          <span>English — Start</span>
+        </button>
+      </div>
+
+      <div class="start-controls-hint">
+        🖱️ Drag / Arrastra para rotar · 🔍 Zoom · 🎯 Clic en objetos 3D · ⌨️ Teclas 1–6 / WASD
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- TOP HUD BAR                                                             -->
+  <!-- ======================================================================= -->
+  <header id="hud-top" class="hud-top hidden">
+    <div class="hud-left">
+      <div class="hud-brand" id="btn-hud-home" title="Reset Camera">
+        <img id="hud-avatar-mini" src="./assets/oscar-avatar.png" alt="Oscar" class="hud-mini-avatar" />
+        <div class="hud-brand-text">
+          <span id="hud-title" class="hud-title">ESTUDIO DE OSCAR</span>
+          <div class="hud-progress-row">
+            <span id="hud-progress-label" class="hud-progress-label">Descubiertos: 0/6</span>
+            <span id="hud-xp" class="hud-xp">0 XP</span>
+          </div>
+          <div class="hud-progress-bar">
+            <div id="hud-progress-fill" class="hud-progress-fill" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-right">
+      <button id="btn-lang-toggle" class="hud-pill" type="button" title="Switch Language">ES / EN</button>
+      <button id="btn-face-toggle" class="hud-pill" type="button" title="Toggle 3D / Photo Face">🧑 Rostro: 3D</button>
+      <button id="btn-theme-toggle" class="hud-pill" type="button" title="Day / Night">🌅 Atardecer</button>
+      <button id="btn-audio-toggle" class="hud-pill" type="button" title="Toggle Audio">🔊 Audio ON</button>
+      <a id="btn-hud-cv" href="./assets/Oscar_Zambrano_CV.pdf" download="Oscar_Zambrano_CV.pdf" class="hud-pill hud-cv-btn">
+        📄 <span id="hud-cv-label">Descargar CV</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- ======================================================================= -->
+  <!-- BOTTOM RPG DIALOGUE & QUICK-NAV DOCK                                    -->
+  <!-- ======================================================================= -->
+  <section id="dialogue-dock" class="dialogue-dock hidden" aria-label="Character Dialogue and Navigation">
+    <div class="dialogue-box">
+      <button id="dialogue-avatar-btn" class="dialogue-portrait-wrap" type="button" title="Click Oscar!">
+        <img id="dialogue-avatar" src="./assets/oscar-avatar.png" alt="Oscar Zambrano" class="dialogue-portrait" />
+        <span class="portrait-online"></span>
+      </button>
+
+      <div class="dialogue-body">
+        <div class="dialogue-header">
+          <span id="dialogue-speaker" class="dialogue-speaker">Oscar Zambrano</span>
+          <span id="dialogue-role" class="dialogue-role">Ingeniero de Software Senior · Málaga</span>
+          <span id="dialogue-hint" class="dialogue-hint">💡 Tip: Haz clic en Oscar o en el robot del escritorio</span>
+        </div>
+        <p id="dialogue-text" class="dialogue-text"></p>
+      </div>
+    </div>
+
+    <nav id="quick-nav" class="quick-nav" aria-label="Studio Stations">
+      <!-- Populated dynamically by js/ui.js -->
+    </nav>
+  </section>
+
+  <!-- ======================================================================= -->
+  <!-- INTERACTIVE STATION MODAL PANEL                                         -->
+  <!-- ======================================================================= -->
+  <aside id="modal-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <div id="modal-eyebrow" class="modal-eyebrow">QUEST STATION</div>
+          <h2 id="modal-title" class="modal-title">Title</h2>
+          <p id="modal-subtitle" class="modal-subtitle">Subtitle</p>
+        </div>
+        <button id="btn-modal-close" class="btn-close" type="button">✕ <span id="modal-close-label">ESC</span></button>
+      </div>
+      <div id="modal-content" class="modal-content"></div>
+    </div>
+  </aside>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
